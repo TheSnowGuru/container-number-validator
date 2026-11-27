@@ -113,6 +113,16 @@ normalize('  csq-u-305438-3  '); // 'CSQU3054383'
 normalize('csq u');              // 'CSQU'
 ```
 
+### `parseList(text)`
+
+Splits pasted text into a list of entries, ready for `validate` and `findDuplicates`. New lines, commas, semicolons and tabs always separate entries. A piece between them stays whole when its `normalize` form is at most 11 characters, so a number written in groups is not torn apart; only a longer piece is split further on whitespace. Entries are trimmed but keep their original spelling.
+
+```js
+parseList('CSQU 305438-3\nCSQU-305438-3');   // ['CSQU 305438-3', 'CSQU-305438-3']
+parseList('CSQU3054383, CSQJ3054386');        // ['CSQU3054383', 'CSQJ3054386']
+parseList('CSQU3054383 CSQJ3054386');         // ['CSQU3054383', 'CSQJ3054386']
+```
+
 ### `findDuplicates(list)`
 
 Takes an array of strings and returns three kinds of groups. Empty entries are ignored, and groups appear in order of first occurrence.
@@ -161,7 +171,7 @@ iso6346 [--json] [file]
 ```
 
 - With a file path, reads that file. With no path (or `-`), reads stdin.
-- Text input: one number per line; blank lines are skipped.
+- Text input: one number per line; blank lines are skipped. Each line is split with `parseList`, so `CSQU 305438-3` is one number and a line holding several space-separated numbers gives one entry per number.
 - CSV input is detected when lines contain commas, semicolons or tabs. The column is chosen by header name (`container`, `container_number`, `container_no`, `number`, `code`, `iso`, `box`, and similar; any header containing "container" also matches). Without a matching header, the column whose values look most like container numbers is used, falling back to the first column. Quoted cells are supported; quoted cells spanning several lines are not.
 - `--json` prints a machine-readable report with the source, chosen column, counts, per-line results and duplicate groups.
 - `-h`, `--help` shows usage.
@@ -193,7 +203,7 @@ Possible OCR misreads (O/0, I/1, B/8, S/5): 1
 
 ## Demo page
 
-`docs/index.html` is a static page served by GitHub Pages from the `docs/` folder. It loads `docs/validator.js`, which is a byte-for-byte copy of `src/index.js` (a test enforces this; run `npm run sync:docs` after editing the library). No build step, external scripts, fonts or analytics.
+`docs/index.html` is a static page served by GitHub Pages from the `docs/` folder. It loads `docs/validator.js`, which is a byte-for-byte copy of `src/index.js` (a test enforces this; run `npm run sync:docs` after editing the library). No build step, external scripts, fonts or analytics. The favicon is an inline SVG data URI in `index.html` (so it never 404s); `docs/favicon.svg` is the same graphic as a standalone file.
 
 Because the page uses an ES module, open it through a web server rather than straight from disk, for example `npx serve docs` or `python3 -m http.server -d docs`.
 

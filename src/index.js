@@ -125,6 +125,43 @@ export function normalize(code) {
 }
 
 /**
+ * Split pasted text into a list of container number entries.
+ *
+ * New lines, commas, semicolons and tabs always separate entries. Each
+ * piece between them is then kept whole when its normalize() form is at
+ * most 11 characters, so a number written in groups such as
+ * "CSQU 305438-3", "CSQU-305438-3" or "CSQU 305438 3" stays one entry.
+ * Only a longer piece is split further on whitespace, so
+ * "CSQU3054383 CSQJ3054386" gives two entries.
+ *
+ * Entries are trimmed but otherwise returned as written, so they can be
+ * passed to validate() and findDuplicates() and still show the original
+ * spelling. Pieces that hold only separators or whitespace are dropped.
+ *
+ * @param {unknown} text
+ * @returns {string[]}
+ * @example parseList('CSQU 305438-3, CSQJ3054386') // ['CSQU 305438-3', 'CSQJ3054386']
+ */
+export function parseList(text) {
+  if (text === null || text === undefined) return [];
+  /** @type {string[]} */
+  const out = [];
+  for (const raw of String(text).split(/[\r\n,;\t]+/)) {
+    const piece = raw.trim();
+    const compact = normalize(piece);
+    if (compact === '') continue;
+    if (compact.length <= 11) {
+      out.push(piece);
+    } else {
+      for (const token of piece.split(/\s+/)) {
+        if (normalize(token) !== '') out.push(token);
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Compute the ISO 6346 check digit.
  *
  * Accepts the 10-character body (owner code, category letter and serial)

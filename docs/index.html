@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Container Number Validator (ISO 6346)</title>
+<!-- Favicon: inline SVG data URI so the page never requests a missing icon file. docs/favicon.svg holds the same graphic. -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='7' width='28' height='18' rx='2' fill='%230b5cad'/%3E%3Cpath d='M8 11v10M13 11v10M19 11v10M24 11v10' stroke='%23d9e7f6' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <meta name="description" content="Check ISO 6346 shipping container numbers and spot duplicates and OCR misreads. Runs entirely in your browser.">
 <style>
   :root {
@@ -20,6 +22,8 @@
     --warn-bg: #fff6dd;
   }
   * { box-sizing: border-box; }
+  html { overflow-x: hidden; }
+  body { max-width: 100%; }
   body {
     margin: 0;
     font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -37,16 +41,18 @@
     width: 100%; min-height: 170px; padding: 10px;
     font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     border: 1px solid #9aa5b3; border-radius: 4px; resize: vertical;
+    max-width: 100%; display: block;
   }
   textarea:focus, button:focus-visible { outline: 3px solid #8bb8e8; outline-offset: 1px; }
-  .hint { color: var(--muted); font-size: .9rem; margin: 6px 0 12px; }
+  .hint { color: var(--muted); font-size: .9rem; margin: 6px 0 12px; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   button {
     font: inherit; font-weight: 600; padding: 8px 18px; border-radius: 4px;
     border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer;
   }
-  button.secondary { background: #fff; color: var(--accent); margin-left: 8px; }
+  button.secondary { background: #fff; color: var(--accent); }
   .summary { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
-  .summary li { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; }
+  .summary li { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; }
   .summary strong { font-size: 1.25rem; display: block; }
   table { width: 100%; border-collapse: collapse; background: var(--panel); font-size: .95rem; }
   th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -55,13 +61,35 @@
   .tag { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: .85rem; font-weight: 600; }
   .tag.ok { color: var(--ok); background: var(--ok-bg); }
   .tag.bad { color: var(--bad); background: var(--bad-bg); }
-  .group { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; margin-bottom: 10px; }
+  .group { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; margin-bottom: 10px; overflow-wrap: anywhere; }
   .group.near { background: var(--warn-bg); }
   .group ul { margin: 6px 0 0; padding-left: 20px; }
   .empty { color: var(--muted); font-style: italic; }
-  .table-wrap { overflow-x: auto; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   footer { color: var(--muted); font-size: .9rem; padding-top: 32px; padding-bottom: 32px; }
+  footer p { overflow-wrap: anywhere; }
+  footer a { display: inline-block; padding: 4px 0; }
   a { color: var(--accent); }
+
+  /* Narrow screens: each result becomes a stacked card instead of a 7-column row. */
+  @media (max-width: 600px) {
+    header, main, footer { padding-left: 14px; padding-right: 14px; }
+    header { padding-top: 20px; }
+    h1 { font-size: 1.35rem; }
+    .panel { padding: 12px; }
+    .summary { gap: 8px; }
+    .summary li { flex: 1 1 calc(50% - 8px); padding: 6px 10px; }
+    table, thead, tbody, tr, th, td { display: block; width: 100%; }
+    table { background: transparent; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+    tbody tr { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; }
+    td { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 8px; padding: 4px 0; border-bottom: 1px solid #eef1f5; min-width: 0; }
+    tbody tr td:last-child { border-bottom: 0; }
+    td::before { content: attr(data-label); font: 600 .9rem/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--muted); word-break: normal; overflow-wrap: normal; }
+    td.code { white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
+    td > * { justify-self: start; }
+  }
 </style>
 </head>
 <body>
@@ -83,9 +111,11 @@ CSQU1003330
 CSQU3054384
 C5QU3054383
 CSQA3054383</textarea>
-    <p class="hint" id="numbers-hint">One per line, or separated by commas, semicolons, tabs or spaces. A short spaced group such as <code>CSQU 305438 3</code> is read as one number.</p>
-    <button type="submit">Check numbers</button>
-    <button type="button" class="secondary" id="clear">Clear</button>
+    <p class="hint" id="numbers-hint">One per line, or separated by commas, semicolons, tabs or spaces. A number written in groups, such as <code>CSQU 305438 3</code> or <code>CSQU 305438-3</code>, is read as one number.</p>
+    <div class="actions">
+      <button type="submit">Check numbers</button>
+      <button type="button" class="secondary" id="clear">Clear</button>
+    </div>
   </form>
 
   <section id="results" aria-live="polite"></section>
@@ -98,7 +128,7 @@ CSQA3054383</textarea>
 </footer>
 
 <script type="module">
-  import { validate, findDuplicates } from './validator.js';
+  import { validate, findDuplicates, parseList } from './validator.js';
 
   const form = document.getElementById('form');
   const textarea = document.getElementById('numbers');
@@ -115,17 +145,6 @@ CSQA3054383</textarea>
       node.append(child instanceof Node ? child : String(child));
     }
     return node;
-  }
-
-  // Split on new lines, commas, semicolons and tabs. A piece that still
-  // contains spaces is kept whole when it is short enough to be one number
-  // written in groups ("CSQU 305438 3"); otherwise it is split on spaces.
-  function parseInput(text) {
-    return text
-      .split(/[\r\n,;\t]+/)
-      .flatMap((piece) => (piece.replace(/\s+/g, '').length <= 11 ? [piece] : piece.split(/\s+/)))
-      .map((s) => s.trim())
-      .filter(Boolean);
   }
 
   const tag = (valid) => el('span', { class: valid ? 'tag ok' : 'tag bad' }, valid ? 'Valid' : 'Invalid');
@@ -161,13 +180,13 @@ CSQA3054383</textarea>
     const tbody = el('tbody');
     checked.forEach((r) => {
       tbody.append(el('tr', {},
-        el('td', { class: 'code' }, r.input),
-        el('td', {}, tag(r.valid)),
-        el('td', { class: 'code' }, show(r.ownerCode)),
-        el('td', {}, r.category ? `${r.category} – ${r.categoryName}` : '–'),
-        el('td', { class: 'code' }, show(r.serialNumber)),
-        el('td', { class: 'code' }, `${show(r.checkDigit)} / ${show(r.expectedCheckDigit)}`),
-        el('td', {}, r.messages.join(' ') || 'OK'),
+        el('td', { class: 'code', 'data-label': 'Input' }, r.input),
+        el('td', { 'data-label': 'Status' }, tag(r.valid)),
+        el('td', { class: 'code', 'data-label': 'Owner' }, show(r.ownerCode)),
+        el('td', { 'data-label': 'Category' }, r.category ? `${r.category} – ${r.categoryName}` : '–'),
+        el('td', { class: 'code', 'data-label': 'Serial' }, show(r.serialNumber)),
+        el('td', { class: 'code', 'data-label': 'Check digit (given / expected)' }, `${show(r.checkDigit)} / ${show(r.expectedCheckDigit)}`),
+        el('td', { 'data-label': 'Notes' }, r.messages.join(' ') || 'OK'),
       ));
     });
     results.append(
@@ -205,7 +224,7 @@ CSQA3054383</textarea>
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    render(parseInput(textarea.value));
+    render(parseList(textarea.value));
   });
   document.getElementById('clear').addEventListener('click', () => {
     textarea.value = '';
@@ -213,7 +232,7 @@ CSQA3054383</textarea>
     textarea.focus();
   });
 
-  render(parseInput(textarea.value));
+  render(parseList(textarea.value));
 </script>
 </body>
 </html>

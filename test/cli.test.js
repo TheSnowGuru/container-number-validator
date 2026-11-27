@@ -59,3 +59,22 @@ test('missing file exits 1', () => {
   assert.equal(res.status, 1);
   assert.match(res.stderr, /cannot read/);
 });
+
+test('text input: a grouped number on one line is one entry', () => {
+  const res = run(['--json'], 'CSQU 305438-3\nCSQU-305438-3\nCSQU 305438 3\nCSQU3054383 CSQJ3054386\n');
+  assert.equal(res.status, 0, res.stderr);
+  const report = JSON.parse(res.stdout);
+  assert.equal(report.format, 'text');
+  assert.equal(report.total, 5);
+  assert.equal(report.valid, 5);
+  assert.deepEqual(
+    report.results.map((r) => [r.line, r.input, r.normalized]),
+    [
+      [1, 'CSQU 305438-3', 'CSQU3054383'],
+      [2, 'CSQU-305438-3', 'CSQU3054383'],
+      [3, 'CSQU 305438 3', 'CSQU3054383'],
+      [4, 'CSQU3054383', 'CSQU3054383'],
+      [4, 'CSQJ3054386', 'CSQJ3054386'],
+    ],
+  );
+});

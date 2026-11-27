@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { validate, findDuplicates, normalize } from '../src/index.js';
+import { validate, findDuplicates, normalize, parseList } from '../src/index.js';
 
 const HELP = `Usage: container-number-validator [options] [file]
 
@@ -138,7 +138,7 @@ function extractEntries(text) {
     return {
       format: 'text',
       column: null,
-      entries: rows.map((r) => ({ line: r.line, value: r.text.trim() })),
+      entries: rows.flatMap((r) => parseList(r.text).map((value) => ({ line: r.line, value }))),
     };
   }
 
