@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Container Number Validator (ISO 6346)</title>
+<meta name="description" content="Check ISO 6346 shipping container numbers and spot duplicates and OCR misreads. Runs entirely in your browser.">
+<style>
+  :root {
+    --ink: #1b2430;
+    --muted: #556070;
+    --line: #d5dbe3;
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --accent: #0b5cad;
+    --ok: #1e6b35;
+    --ok-bg: #e6f3ea;
+    --bad: #a3261b;
+    --bad-bg: #fbeae8;
+    --warn-bg: #fff6dd;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  header, main, footer { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 32px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 28px 0 10px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  textarea {
+    width: 100%; min-height: 170px; padding: 10px;
+    font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    border: 1px solid #9aa5b3; border-radius: 4px; resize: vertical;
+  }
+  textarea:focus, button:focus-visible { outline: 3px solid #8bb8e8; outline-offset: 1px; }
+  .hint { color: var(--muted); font-size: .9rem; margin: 6px 0 12px; }
+  button {
+    font: inherit; font-weight: 600; padding: 8px 18px; border-radius: 4px;
+    border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer;
+  }
+  button.secondary { background: #fff; color: var(--accent); margin-left: 8px; }
+  .summary { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+  .summary li { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; }
+  .summary strong { font-size: 1.25rem; display: block; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); font-size: .95rem; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #eef1f5; font-weight: 600; }
+  td.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: .85rem; font-weight: 600; }
+  .tag.ok { color: var(--ok); background: var(--ok-bg); }
+  .tag.bad { color: var(--bad); background: var(--bad-bg); }
+  .group { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; margin-bottom: 10px; }
+  .group.near { background: var(--warn-bg); }
+  .group ul { margin: 6px 0 0; padding-left: 20px; }
+  .empty { color: var(--muted); font-style: italic; }
+  .table-wrap { overflow-x: auto; }
+  footer { color: var(--muted); font-size: .9rem; padding-top: 32px; padding-bottom: 32px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Container Number Validator</h1>
+  <p class="lead">Check shipping container numbers against ISO 6346 and find duplicates, including numbers that differ only by a likely OCR misread. Everything runs in your browser; nothing is uploaded.</p>
+</header>
+
+<main>
+  <form class="panel" id="form">
+    <label for="numbers">Container numbers</label>
+    <textarea id="numbers" spellcheck="false" autocomplete="off" aria-describedby="numbers-hint">CSQU3054383
+CSQU 305438 3
+csqu-305438-3
+CSQU3O54383
+CSQJ3054386
+CSQZ3054387
+CSQU1003330
+CSQU3054384
+C5QU3054383
+CSQA3054383</textarea>
+    <p class="hint" id="numbers-hint">One per line, or separated by commas, semicolons, tabs or spaces. A short spaced group such as <code>CSQU 305438 3</code> is read as one number.</p>
+    <button type="submit">Check numbers</button>
+    <button type="button" class="secondary" id="clear">Clear</button>
+  </form>
+
+  <section id="results" aria-live="polite"></section>
+</main>
+
+<footer>
+  <p>Built by <a href="https://seaguard.insightcam.si" target="_blank" rel="noopener noreferrer">SeaGuard</a>.
+  Open source under the MIT License &middot;
+  <a href="https://github.com/TheSnowGuru/container-number-validator" target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
+</footer>
+
+<script type="module">
+  import { validate, findDuplicates } from './validator.js';
+
+  const form = document.getElementById('form');
+  const textarea = document.getElementById('numbers');
+  const results = document.getElementById('results');
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === 'class') node.className = value;
+      else node.setAttribute(key, value);
+    }
+    for (const child of children) {
+      if (child === null || child === undefined) continue;
+      node.append(child instanceof Node ? child : String(child));
+    }
+    return node;
+  }
+
+  // Split on new lines, commas, semicolons and tabs. A piece that still
+  // contains spaces is kept whole when it is short enough to be one number
+  // written in groups ("CSQU 305438 3"); otherwise it is split on spaces.
+  function parseInput(text) {
+    return text
+      .split(/[\r\n,;\t]+/)
+      .flatMap((piece) => (piece.replace(/\s+/g, '').length <= 11 ? [piece] : piece.split(/\s+/)))
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  const tag = (valid) => el('span', { class: valid ? 'tag ok' : 'tag bad' }, valid ? 'Valid' : 'Invalid');
+  const show = (value) => (value === null ? '–' : value);
+  const quoteAll = (items) => [...new Set(items)].map((s) => `"${s}"`).join(', ');
+
+  function renderGroups(title, groups, renderGroup, emptyText) {
+    const section = el('section', {}, el('h2', {}, `${title} (${groups.length})`));
+    if (groups.length === 0) section.append(el('p', { class: 'empty' }, emptyText));
+    groups.forEach((g) => section.append(renderGroup(g)));
+    return section;
+  }
+
+  function render(values) {
+    results.replaceChildren();
+    if (values.length === 0) {
+      results.append(el('p', { class: 'empty' }, 'Enter at least one container number.'));
+      return;
+    }
+    const checked = values.map((v) => validate(v));
+    const validCount = checked.filter((r) => r.valid).length;
+    const dupes = findDuplicates(values);
+
+    results.append(
+      el('h2', {}, 'Summary'),
+      el('ul', { class: 'summary' },
+        el('li', {}, el('strong', {}, checked.length), 'checked'),
+        el('li', {}, el('strong', {}, validCount), 'valid'),
+        el('li', {}, el('strong', {}, checked.length - validCount), 'invalid'),
+        el('li', {}, el('strong', {}, dupes.exact.length + dupes.normalized.length + dupes.near.length), 'duplicate groups')),
+    );
+
+    const tbody = el('tbody');
+    checked.forEach((r) => {
+      tbody.append(el('tr', {},
+        el('td', { class: 'code' }, r.input),
+        el('td', {}, tag(r.valid)),
+        el('td', { class: 'code' }, show(r.ownerCode)),
+        el('td', {}, r.category ? `${r.category} – ${r.categoryName}` : '–'),
+        el('td', { class: 'code' }, show(r.serialNumber)),
+        el('td', { class: 'code' }, `${show(r.checkDigit)} / ${show(r.expectedCheckDigit)}`),
+        el('td', {}, r.messages.join(' ') || 'OK'),
+      ));
+    });
+    results.append(
+      el('h2', {}, 'Numbers'),
+      el('div', { class: 'table-wrap' },
+        el('table', {},
+          el('thead', {}, el('tr', {},
+            el('th', { scope: 'col' }, 'Input'),
+            el('th', { scope: 'col' }, 'Status'),
+            el('th', { scope: 'col' }, 'Owner'),
+            el('th', { scope: 'col' }, 'Category'),
+            el('th', { scope: 'col' }, 'Serial'),
+            el('th', { scope: 'col' }, 'Check digit (given / expected)'),
+            el('th', { scope: 'col' }, 'Notes'))),
+          tbody)),
+    );
+
+    results.append(renderGroups('Exact duplicates', dupes.exact,
+      (g) => el('div', { class: 'group' }, el('strong', { class: 'code' }, g.normalized), ` appears ${g.count} times as "${g.numbers[0]}"`),
+      'No identical entries.'));
+
+    results.append(renderGroups('Same number, different spelling', dupes.normalized,
+      (g) => el('div', { class: 'group' }, el('strong', {}, g.normalized), ` – ${g.count} entries: ${quoteAll(g.numbers)}`),
+      'No entries that only differ in spacing, case or separators.'));
+
+    results.append(renderGroups('Possible OCR misreads (O/0, I/1, B/8, S/5)', dupes.near,
+      (g) => el('div', { class: 'group near' },
+        g.suggested
+          ? el('span', {}, 'Likely the same container. Suggested reading: ', el('strong', {}, g.suggested))
+          : el('span', {}, 'Readings differ by one confusable character, but no single reading passes the check digit.'),
+        el('ul', {}, ...g.readings.map((r) => el('li', {},
+          el('span', { class: 'code' }, r.normalized), ' ', tag(r.valid), ` from ${quoteAll(r.numbers)}`)))),
+      'No near-duplicates found.'));
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    render(parseInput(textarea.value));
+  });
+  document.getElementById('clear').addEventListener('click', () => {
+    textarea.value = '';
+    results.replaceChildren();
+    textarea.focus();
+  });
+
+  render(parseInput(textarea.value));
+</script>
+</body>
+</html>

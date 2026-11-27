@@ -1,0 +1,46 @@
+{
+  "name": "container-number-validator",
+  "version": "1.0.0",
+  "description": "ISO 6346 shipping container number validator with duplicate and OCR near-duplicate detection. Zero dependencies.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "container-number-validator": "bin/cli.js",
+    "iso6346": "bin/cli.js"
+  },
+  "files": [
+    "src/",
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "sync:docs": "node -e \"require('fs').copyFileSync('src/index.js','docs/validator.js')\""
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "iso6346",
+    "shipping-container",
+    "logistics",
+    "ports",
+    "ocr",
+    "container-number"
+  ],
+  "author": "SeaGuard",
+  "license": "MIT",
+  "homepage": "https://seaguard.insightcam.si",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheSnowGuru/container-number-validator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TheSnowGuru/container-number-validator/issues"
+  }
+}
