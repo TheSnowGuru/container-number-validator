@@ -46,3 +46,4 @@ Desktop.ini
 *.swo
 *~
 *.sublime-workspace
+graphify-out/
